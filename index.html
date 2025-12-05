@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Online Quiz Application</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f4f4f4;
+        }
+        .section {
+            display: none;
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+        #login-section {
+            display: block;
+        }
+        input, button {
+            display: block;
+            width: 100%;
+            margin: 10px 0;
+            padding: 10px;
+        }
+        button {
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+        button:hover {
+            background-color: #45a049;
+        }
+        .subject-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+        }
+        .subject-box {
+            width: calc(33.33% - 20px);
+            background: #ddd;
+            padding: 20px;
+            text-align: center;
+            cursor: pointer;
+            border-radius: 8px;
+        }
+        .chapter-list {
+            list-style: none;
+            padding: 0;
+        }
+        .chapter-item {
+            background: #eee;
+            margin: 10px 0;
+            padding: 10px;
+            cursor: pointer;
+            border-radius: 4px;
+        }
+        #timer {
+            font-size: 18px;
+            color: red;
+            margin-bottom: 10px;
+        }
+        .option-btn {
+            background: #eee;
+            padding: 10px;
+            margin: 5px 0;
+            cursor: pointer;
+            border-radius: 4px;
+        }
+        .option-btn:hover {
+            background: #ddd;
+        }
+        .feedback {
+            margin: 10px 0;
+            font-weight: bold;
+        }
+        .emoji {
+            font-size: 50px;
+            margin: 20px 0;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Login Section -->
+    <div id="login-section" class="section">
+        <h2>Login</h2>
+        <input type="text" id="username" placeholder="Username">
+        <input type="password" id="password" placeholder="Password">
+        <button onclick="login()">Login</button>
+    </div>
+
+    <!-- Home Section -->
+    <div id="home-section" class="section">
+        <h2>Home - Select a Subject</h2>
+        <div class="subject-grid">
+            <!-- Subjects will be added via JS -->
+        </div>
+    </div>
+
+    <!-- Subject Section (Chapters) -->
+    <div id="subject-section" class="section">
+        <h2 id="subject-title"></h2>
+        <ul class="chapter-list">
+            <!-- Chapters will be added via JS -->
+        </ul>
+        <button onclick="goBackToHome()">Back to Home</button>
+    </div>
+
+    <!-- Chapter Section (Take Test) -->
+    <div id="chapter-section" class="section">
+        <h2 id="chapter-title"></h2>
+        <button onclick="startQuiz()">Take Test</button>
+        <button onclick="goBackToSubject()">Back to Chapters</button>
+    </div>
+
+    <!-- Quiz Section -->
+    <div id="quiz-section" class="section">
+        <h2>Quiz</h2>
+        <div id="timer"></div>
+        <div id="question-container"></div>
+        <div id="feedback" class="feedback"></div>
+        <button id="next-btn" style="display:none;" onclick="nextQuestion()">Next</button>
+    </div>
+
+    <!-- Results Section -->
+    <div id="results-section" class="section">
+        <h2>Quiz Results</h2>
+        <p id="score-text"></p>
+        <div id="emoji" class="emoji"></div>
+        <button onclick="goBackToChapter()">Back to Chapter</button>
+    </div>
+
+    <script>
+        // Data
+        const subjects = ['Math', 'Science', 'History', 'Geography', 'English'];
+        const chaptersPerSubject = 5;
+        const questions = [
+            {
+                text: 'What is 2 + 2?',
+                options: ['3', '4', '5', '6'],
+                correct: 1 // index of correct option
+            },
+            {
+                text: 'What is the capital of France?',
+                options: ['Paris', 'London', 'Berlin', 'Madrid'],
+                correct: 0
+            },
+            {
+                text: 'What is H2O?',
+                options: ['Water', 'Oxygen', 'Hydrogen', 'Carbon'],
+                correct: 0
+            },
+            {
+                text: 'Who wrote Romeo and Juliet?',
+                options: ['Shakespeare', 'Dickens', 'Tolkien', 'Austen'],
+                correct: 0
+            },
+            {
+                text: 'What is the largest planet?',
+                options: ['Earth', 'Mars', 'Jupiter', 'Venus'],
+                correct: 2
+            }
+        ];
+
+        let currentSubject = '';
+        let currentChapter = '';
+        let currentQuestionIndex = 0;
+        let score = 0;
+        let timerInterval;
+        let timeLeft = 600; // 10 minutes in seconds
+
+        // Login function
+        function login() {
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            if (username && password) {
+                showSection('home-section');
+                initHome();
+            } else {
+                alert('Please enter username and password');
+            }
+        }
+
+        // Show specific section
+        function showSection(sectionId) {
+            const sections = document.querySelectorAll('.section');
+            sections.forEach(sec => sec.style.display = 'none');
+            document.getElementById(sectionId).style.display = 'block';
+        }
+
+        // Initialize home with subjects
+        function initHome() {
+            const grid = document.querySelector('.subject-grid');
+            grid.innerHTML = '';
+            subjects.forEach(sub => {
+                const box = document.createElement('div');
+                box.className = 'subject-box';
+                box.textContent = sub;
+                box.onclick = () => selectSubject(sub);
+                grid.appendChild(box);
+            });
+        }
+
+        // Select subject, show chapters
+        function selectSubject(subject) {
+            currentSubject = subject;
+            showSection('subject-section');
+            document.getElementById('subject-title').textContent = `${subject} Chapters`;
+            const list = document.querySelector('.chapter-list');
+            list.innerHTML = '';
+            for (let i = 1; i <= chaptersPerSubject; i++) {
+                const item = document.createElement('li');
+                item.className = 'chapter-item';
+                item.textContent = `Chapter ${i}`;
+                item.onclick = () => selectChapter(i);
+                list.appendChild(item);
+            }
+        }
+
+        // Select chapter, show take test
+        function selectChapter(chapter) {
+            currentChapter = chapter;
+            showSection('chapter-section');
+            document.getElementById('chapter-title').textContent = `${currentSubject} - Chapter ${chapter}`;
+        }
+
+        // Start quiz
+        function startQuiz() {
+            currentQuestionIndex = 0;
+            score = 0;
+            timeLeft = 600;
+            showSection('quiz-section');
+            updateTimer();
+            timerInterval = setInterval(updateTimer, 1000);
+            showQuestion();
+        }
+
+        // Show current question
+        function showQuestion() {
+            const container = document.getElementById('question-container');
+            const feedback = document.getElementById('feedback');
+            const nextBtn = document.getElementById('next-btn');
+            container.innerHTML = '';
+            feedback.innerHTML = '';
+            nextBtn.style.display = 'none';
+
+            const q = questions[currentQuestionIndex];
+            const qText = document.createElement('p');
+            qText.textContent = `${currentQuestionIndex + 1}. ${q.text}`;
+            container.appendChild(qText);
+
+            q.options.forEach((opt, index) => {
+                const btn = document.createElement('div');
+                btn.className = 'option-btn';
+                btn.textContent = `${String.fromCharCode(65 + index)}. ${opt}`;
+                btn.onclick = () => checkAnswer(index);
+                container.appendChild(btn);
+            });
+        }
+
+        // Check answer
+        function checkAnswer(selected) {
+            const q = questions[currentQuestionIndex];
+            const feedback = document.getElementById('feedback');
+            const nextBtn = document.getElementById('next-btn');
+            if (selected === q.correct) {
+                feedback.textContent = 'Correct!';
+                feedback.style.color = 'green';
+                score++;
+            } else {
+                feedback.textContent = `Wrong! Correct answer is ${String.fromCharCode(65 + q.correct)}. ${q.options[q.correct]}`;
+                feedback.style.color = 'red';
+            }
+            // Disable options by removing onclick
+            const options = document.querySelectorAll('.option-btn');
+            options.forEach(opt => opt.onclick = null);
+            nextBtn.style.display = 'block';
+        }
+
+        // Next question
+        function nextQuestion() {
+            currentQuestionIndex++;
+            if (currentQuestionIndex < questions.length) {
+                showQuestion();
+            } else {
+                endQuiz();
+            }
+        }
+
+        // Update timer
+        function updateTimer() {
+            const timer = document.getElementById('timer');
+            const minutes = Math.floor(timeLeft / 60);
+            const seconds = timeLeft % 60;
+            timer.textContent = `Time left: ${minutes}:${seconds < 10 ? '0' : ''}${seconds}`;
+            timeLeft--;
+            if (timeLeft < 0) {
+                endQuiz();
+            }
+        }
+
+        // End quiz
+        function endQuiz() {
+            clearInterval(timerInterval);
+            showSection('results-section');
+            const scoreText = document.getElementById('score-text');
+            scoreText.textContent = `Your score: ${score} / 5`;
+            const emoji = document.getElementById('emoji');
+            if (score <= 1) {
+                emoji.textContent = '😞'; // Sad
+            } else if (score <= 3) {
+                emoji.textContent = '😐'; // Neutral
+            } else {
+                emoji.textContent = '😊'; // Happy
+            }
+        }
+
+        // Back functions
+        function goBackToHome() {
+            showSection('home-section');
+        }
+
+        function goBackToSubject() {
+            selectSubject(currentSubject);
+        }
+
+        function goBackToChapter() {
+            selectChapter(currentChapter);
+        }
+    </script>
+
+</body>
+</html>
